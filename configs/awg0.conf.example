@@ -1,0 +1,40 @@
+# Шаблон серверного конфига AmneziaWG (awg0.conf)
+# Скопируй в /etc/amnezia/amneziawg/awg0.conf (native) или /opt/amnezia/awg/awg0.conf (Docker)
+# Подставь свои ключи и СВОИ H1-H4 (не копируй чужие — это облегчает fingerprinting).
+
+[Interface]
+Address = 10.8.1.1/24
+ListenPort = 49705
+PrivateKey = <СОДЕРЖИМОЕ server_private.key>
+MTU = 1376
+
+# === Параметры обфускацииAmneziaWG — ДОЛЖНЫ совпадать на сервере и у клиента ===
+Jc = 4
+Jmin = 10
+Jmax = 50
+S1 = 135
+S2 = 115
+S3 = 5
+S4 = 9
+# H1-H4 сгенерируй свои:
+#   python3 -c "import random; print('\n'.join(f'H{i} = {random.randint(5, 2**32 - 1)}' for i in range(1, 5)))"
+H1 = <свой>
+H2 = <свой>
+H3 = <свой>
+H4 = <свой>
+
+# === NAT и MSS clamping (поднимаются вместе с интерфейсом) ===
+# ВАЖНО: eth0 — выходной интерфейс. На части VPS он называется ens3 / enp1s0.
+# Проверь: ip -br link show  — и подставь правильное имя.
+PostUp = iptables -t nat -A POSTROUTING -s 10.8.1.0/24 -o eth0 -j MASQUERADE
+PostUp = iptables -t mangle -A FORWARD -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu
+PostDown = iptables -t nat -D POSTROUTING -s 10.8.1.0/24 -o eth0 -j MASQUERADE
+PostDown = iptables -t mangle -D FORWARD -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu
+
+# === Клиенты (peers) дописываются ниже ===
+# [Peer]
+# # iPhone Den
+# PublicKey = <client_public>
+# PresharedKey = <PSK>
+# AllowedIPs = 10.8.1.2/32        # /32 — один адрес на клиента! /24 = конфликт всех клиентов
+# PersistentKeepalive = 25         # держит NAT-биндинг, иначе мобильные клиенты отваливаются
